@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>香水偏好问卷 · 全量版</title>
+<style>
+  :root{
+    --bg:#0d0d0d; --card:#ffffff; --ink:#0b0b0b; --muted:#6b7280; --accent:#111;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
+  .app{min-height:100%;display:grid;grid-template-rows:auto 1fr auto}
+  header{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:14px 20px;color:#fff}
+  .brand{font-weight:800}
+  .progress{height:6px;background:rgba(255,255,255,.2);border-radius:999px;overflow:hidden; width:min(52vw,560px)}
+  .progress>span{display:block;height:100%;background:#fff;width:0}
+  main{display:grid;place-items:center;padding:20px}
+  .card{width:min(980px,92vw);background:var(--card);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.35);overflow:hidden}
+  .q-head{padding:22px 24px 6px;color:var(--muted);font-weight:700;letter-spacing:.3px}
+  .q-title{padding:0 24px 8px;font-size:clamp(20px,2.4vw,28px);font-weight:800;color:var(--ink)}
+  .q-desc{padding:0 24px 12px;font-size:14px;color:#667}
+  .q-body{padding:10px 24px 26px}
+  .options{display:grid;gap:10px}
+  .opt{display:flex;align-items:center;gap:10px;padding:14px;border:2px solid #e9e9e9;border-radius:12px;cursor:pointer}
+  .opt input{accent-color:#111}
+  .opt:hover{border-color:#bbb}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{background:#111;color:#fff;border-radius:999px;padding:6px 10px;font-size:12px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row input[type="text"], .row input[type="number"], .row input[type="email"]{width:100%;padding:12px 14px;border:2px solid #e9e9e9;border-radius:12px;font-size:16px}
+  .slider{appearance:none;-webkit-appearance:none;height:6px;width:min(620px,80vw);border-radius:999px;background:linear-gradient(90deg,#fff,#888,#000);outline:none}
+  .slider::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.35);background:transparent}
+  .grid{display:grid;gap:10px}
+  .likert-row{display:grid;grid-template-columns:1fr 240px;gap:12px;align-items:center}
+  .likert{display:flex;gap:6px;align-items:center;justify-content:space-between}
+  .likert input{accent-color:#111}
+  .pair{display:grid;grid-template-columns:1fr 240px 1fr;gap:10px;align-items:center}
+  .pair .range{width:100%}
+
+  .pickerWrap{display:grid;place-items:center;padding:8px 0 0}
+  .picker{position:relative;width:min(420px,70vw);aspect-ratio:1/1}
+  .ring{position:absolute;inset:0;border-radius:50%}
+  .ring::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#ff007a,#ff9100,#ffee00,#7bff00,#00ffd5,#0088ff,#b400ff,#ff007a);-webkit-mask:radial-gradient(calc(50% - 16px),#000 98%,transparent 101%);mask:radial-gradient(calc(50% - 16px),#000 98%,transparent 101%);box-shadow:0 8px 30px rgba(0,0,0,.18) inset}
+  .knob{position:absolute;width:22px;height:22px;border:3px solid #fff;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.35);transform:translate(-50%,-50%);cursor:grab}
+
+  .footer{display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+  .btn{appearance:none;border:none;background:#111;color:#fff;border-radius:12px;padding:12px 18px;font-weight:800;cursor:pointer}
+  .btn[disabled]{opacity:.35;cursor:not-allowed}
+  .ghost{background:transparent;color:#111;border:2px solid #111}
+  .muted{color:#888}
+  pre{white-space:pre-wrap;background:#0b0b0b;color:#e9f0ff;padding:16px;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header>
+    <div class="brand">Perfume Survey</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <strong id="stepLabel">第 1/22 题</strong>
+      <div class="progress"><span id="bar"></span></div>
+    </div>
+  </header>
+  <main>
+    <div class="card">
+      <div class="q-head" id="qHead">基础信息</div>
+      <div class="q-title" id="qTitle">题目</div>
+      <div class="q-desc" id="qDesc"></div>
+      <div class="q-body" id="qBody"></div>
+      <div class="footer">
+        <button class="btn ghost" id="prevBtn">上一步</button>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span class="muted" id="hint"></span>
+          <button class="btn" id="nextBtn" disabled>下一步</button>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer class="muted" style="text-align:center;padding:10px 20px;color:#bbb">© Perfume Survey</footer>
+</div>
+
+<script>
+(() => {
+  const $ = (sel, el=document) => el.querySelector(sel);
+  const h = (tag, attrs={}, children=[]) => { const el = document.createElement(tag); Object.entries(attrs).forEach(([k,v])=>{ if(k==='class') el.className=v; else if(k==='html') el.innerHTML=v; else el.setAttribute(k,v)}); (Array.isArray(children)?children:[children]).filter(Boolean).forEach(child=>{ typeof child==='string'? el.appendChild(document.createTextNode(child)) : el.appendChild(child)}); return el };
+
+  // ===== 题库（依据 PDF 全量） =====
+  const likert5 = ['1','2','3','4','5'];
+  const questions = [
+    { id:'q1', section:'成长背景', title:'您在何种环境中长大？', type:'single', required:true, options:['乡村','小镇','城市','大都市','市郊','多种环境']},
+    { id:'q2', section:'基础信息', title:'您目前居住在哪个城市？', type:'text', required:true, placeholder:'如：Dubai / 上海'},
+    // 可选地址（满足你的“自动定位”需求，不计入 PDF 题号）
+    { id:'addr', section:'可选：地址', title:'收货/联系地址（可自动定位）', type:'geo', required:false, optional:true },
+    { id:'q3', section:'风格偏好', title:'您如何描述您的个人风格？（可多选）', type:'multi', required:true, options:['商务风','潮人风','学院风','经典风','休闲风','运动风','都市风','时髦风','摇滚风','波西米亚风','嬉皮风','朋克风','复古风','艺术范']},
+    { id:'q4', section:'生活方式', title:'您最喜欢的活动（多选）', type:'multi', required:true, options:['旅行','看电影/戏剧','居家','去健身房','艺术鉴赏','户外活动','朋友聚会','玩游戏','购物','看电视','听音乐','冥想','阅读','飞蝇钓','外出就餐']},
+    { id:'q5', section:'基础信息', title:'您的年龄是？', type:'number', required:true, min:5, max:120},
+    { id:'q6', section:'基础信息', title:'您认同的性别是？', type:'single', required:true, options:['女性','男性','不愿透露']},
+    { id:'q7', section:'颜色自我', title:'哪种颜色最能代表您？（环上拖动色相，滑杆调亮度）', type:'color', required:true },
+    { id:'q8', section:'性格量表 A（外向性）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '健谈的','内敛的/含蓄的','倾向于安静的','有时害羞、拘谨的','外向的、善交际的']},
+    { id:'q9', section:'性格量表 B（宜人性）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '有时对他人粗鲁的','爱与他人争吵的','本性宽容的','通常信任他人的','倾向于挑剔他人的']},
+    { id:'q10', section:'性格量表 C（尽责性）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '做事彻底的','可靠的工作者','坚持不懈直至任务完成的','制定计划并贯彻执行的','容易分心的']},
+    { id:'q11', section:'性格量表 D（情绪稳定性）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '从容的、抗压能力强的','常常忧虑的','情绪稳定的、不易沮丧的','在紧张局势中保持冷静的','容易紧张的']},
+    { id:'q12', section:'性格量表 E（开放性 1）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '富有创见、能提出新想法的','对多种事物充满好奇的','有独创性、深思熟虑的','善于发明的','重视艺术与审美体验的']},
+    { id:'q13', section:'性格量表 F（开放性 2）', title:'我认为自己是…', type:'likert', required:true, items:[
+      '富有创见、能提出新想法的','对多种事物充满好奇的','有独创性、深思熟虑的','善于发明的','重视艺术与审美体验的']},
+    { id:'q14', section:'两极偏好', title:'您更偏向于…（拖动滑杆选择左右之间的位置）', type:'pairs', required:true, pairs:[
+      ['Kiki / 尖锐感','Bouba / 圆润感'],
+      ['保守派','革新派'],
+      ['放松状态','兴奋状态'],
+      ['积极','消极'],
+      ['掌控中','失控中'],
+      ['安静','喧闹'],
+      ['规避风险','冒险者'],
+      ['明亮','暗沉'],
+      ['柔和','粗砺'],
+      ['和谐','不和谐']
+    ]},
+    { id:'q15', section:'自我画像', title:'您会如何描述自己？（拖动滑杆）', type:'pairs', required:true, pairs:[
+      ['自我中心','关怀他人'],
+      ['追随者','领导者'],
+      ['逃避者','抗争者'],
+      ['旁观者','参与者'],
+      ['守成者','颠覆者'],
+      ['现实主义者','梦想家'],
+      ['消费主义者','反消费主义者'],
+      ['分析型','直觉型'],
+      ['务实型','理论型'],
+      ['懒惰的','精力充沛的'],
+      ['白昼','黑夜'],
+      ['独行者','社交型'],
+      ['轻盈','沉重'],
+      ['简约','精致复杂']
+    ]},
+    { id:'q16', section:'理想场景', title:'此刻能在别处，您希望是哪里？', type:'single', required:true, options:['海边','异国海岛上','繁华都市中心','山中某处','乡村','静谧的沙漠中','另一个星球上']},
+    { id:'q17', section:'用香习惯', title:'您使用香水吗？', type:'single', required:true, options:['是','否']},
+    { id:'q18', section:'香水拥有量', title:'您拥有多少瓶香水？', type:'single', required:true, showIf:{ id:'q17', equals:'是' }, options:['1-2 瓶','少于 10 瓶','超过 10 瓶','超过 25 瓶']},
+    { id:'q19', section:'不使用原因', title:'请说明您不使用香水的原因（可多选）', type:'multi', required:true, showIf:{ id:'q17', equals:'否' }, options:['未找到喜欢的香水','不喜欢购买香水','对香水敏感/过敏','香水味道对我来说太浓烈','不喜欢使用香水','从未考虑过此事']},
+    { id:'q20', section:'气味/风格偏好', title:'您希望您的香水是？（可多选）', type:'multi', required:true, options:['甜美调','花香调','果香调','木质调','绿意调','柑橘调','皮革调','粉质感','大地调','清新调','简约型','日间型','经典款','阳刚气息','性感魅惑','乌木沉香','玫瑰主调']},
+    { id:'q21', section:'答题视角', title:'我回答本问卷的视角是：', type:'single', required:true, options:['外星生物视角','绝对真实的自我','成为理想中的另一个自我','扮演我最喜爱的角色','挑战你们的算法系统','多重人格中的一种视角']},
+    { id:'summary', section:'完成', title:'完成！以下是您的答案汇总', type:'summary'}
+  ];
+
+  const state = { step:0, answers:{} };
+
+  const stepLabel = $('#stepLabel');
+  const bar = $('#bar');
+  const qHead = $('#qHead');
+  const qTitle = $('#qTitle');
+  const qDesc = $('#qDesc');
+  const qBody = $('#qBody');
+  const hint = $('#hint');
+  const prevBtn = $('#prevBtn');
+  const nextBtn = $('#nextBtn');
+
+  function setProgress(){
+    const total = questions.length; const idx = state.step+1; const pct = Math.min(100, Math.round((idx-1)/(total-1)*100));
+    stepLabel.textContent = `第 ${Math.min(idx,total)}/${total} 题`;
+    bar.style.width = pct + '%';
+  }
+  function enableNext(ok){ nextBtn.disabled = !ok; }
+
+  function render(){
+    const q = questions[state.step];
+    setProgress();
+    qHead.textContent = q.section || '';
+    qTitle.textContent = q.title;
+    qDesc.textContent = q.optional ? '（可选）' : '';
+    qBody.innerHTML = '';
+    hint.textContent = '';
+    prevBtn.style.visibility = state.step===0 ? 'hidden' : 'visible';
+
+    // 条件题：若条件不满足，自动跳过
+    if(q.showIf){
+      const dep = state.answers[q.showIf.id];
+      if(dep !== q.showIf.equals){
+        // 若不满足显示条件，则自动视为通过并跳到下一题
+        state.step++; render(); return;
+      }
+    }
+
+    switch(q.type){
+      case 'text':{
+        const input = h('input',{type:'text',placeholder:q.placeholder||'',value:state.answers[q.id]||''});
+        input.addEventListener('input',()=>{state.answers[q.id]=input.value.trim(); validate();});
+        qBody.appendChild(h('div',{class:'row'},[input]));
+        break;
+      }
+      case 'number':{
+        const input = h('input',{type:'number',placeholder:'例如 28',min:q.min||'',max:q.max||'',value:state.answers[q.id]||''});
+        input.addEventListener('input',()=>{state.answers[q.id]=input.value; validate();});
+        qBody.appendChild(h('div',{class:'row'},[input]));
+        break;
+      }
+      case 'single':{
+        const wrap = h('div',{class:'options'});
+        (q.options||[]).forEach(opt=>{
+          const label = h('label',{class:'opt'});
+          const input = h('input',{type:'radio',name:q.id});
+          if(state.answers[q.id]===opt) input.checked = true;
+          input.addEventListener('change',()=>{state.answers[q.id]=opt; validate();});
+          label.append(input,h('span',{html:opt})); wrap.appendChild(label);
+        });
+        qBody.appendChild(wrap); break;
+      }
+      case 'multi':{
+        const current = new Set(state.answers[q.id] || []);
+        const wrap = h('div',{class:'options'});
+        (q.options||[]).forEach(opt=>{
+          const label = h('label',{class:'opt'});
+          const input = h('input',{type:'checkbox'});
+          if(current.has(opt)) input.checked = true;
+          input.addEventListener('change',()=>{ if(input.checked) current.add(opt); else current.delete(opt); state.answers[q.id]=Array.from(current); validate(); });
+          label.append(input,h('span',{html:opt})); wrap.appendChild(label);
+        });
+        qBody.appendChild(wrap); break;
+      }
+      case 'likert':{
+        const grid = h('div',{class:'grid'});
+        (q.items||[]).forEach((text,i)=>{
+          const row = h('div',{class:'likert-row'});
+          const label = h('div',{html:text});
+          const scale = h('div',{class:'likert'});
+          likert5.forEach((v,idx)=>{
+            const id = `${q.id}_${i}_${v}`;
+            const r = h('input',{type:'radio',name:`${q.id}_${i}`,id});
+            if(state.answers[q.id]?.[i]===+v) r.checked = true;
+            r.addEventListener('change',()=>{ const arr = state.answers[q.id]||[]; arr[i]=+v; state.answers[q.id]=arr; validate();});
+            const lab = h('label',{html:v}); lab.htmlFor = id; scale.append(r, lab);
+          })
+          row.append(label, scale); grid.append(row);
+        });
+        qBody.appendChild(grid); break;
+      }
+      case 'pairs':{
+        (q.pairs||[]).forEach((p,i)=>{
+          const row = h('div',{class:'pair'});
+          const left = h('div',{html:p[0]});
+          const slider = h('input',{class:'range', type:'range', min:'-5', max:'5', step:'1', value: (state.answers[q.id]?.[i]??0)});
+          const right = h('div',{style:'text-align:right', html:p[1]});
+          slider.addEventListener('input',()=>{ const arr = state.answers[q.id]||[]; arr[i]=+slider.value; state.answers[q.id]=arr; validate();});
+          row.append(left, slider, right); qBody.appendChild(row);
+        })
+        break;
+      }
+      case 'color':{
+        renderColorPicker(q); break;
+      }
+      case 'geo':{
+        renderGeo(q); break;
+      }
+      case 'summary':{
+        nextBtn.textContent = '下载答案 JSON';
+        prevBtn.textContent = '返回修改';
+        const pre = h('pre'); pre.textContent = JSON.stringify(state.answers, null, 2); qBody.appendChild(pre);
+        enableNext(true); return;
+      }
+    }
+
+    // 常规按钮文案
+    if(q.type!=='summary'){ nextBtn.textContent = '下一步'; prevBtn.textContent = '上一步'; }
+
+    validate();
+  }
+
+  function validate(){
+    const q = questions[state.step];
+    let ok = true;
+    if(q.required){
+      const ans = state.answers[q.id];
+      ok = !(ans === undefined || ans === null || (typeof ans==='string' && ans.trim()==='') || (Array.isArray(ans) && ans.length===0));
+    }
+    hint.textContent = ok? '' : '请先完成此题';
+    enableNext(ok || q.optional===true);
+  }
+
+  function renderColorPicker(q){
+    const wrap = h('div',{class:'pickerWrap'});
+    const picker = h('div',{class:'picker'});
+    const ring = h('div',{class:'ring'});
+    const knob = h('div',{class:'knob'});
+    picker.append(ring, knob); wrap.append(picker);
+
+    const slider = h('input',{class:'slider',type:'range',min:'0',max:'100',value:'60'});
+    const chips = h('div',{class:'chips'});
+    const chipHex = h('span',{class:'chip'},['HEX: —']);
+    const chipHsl = h('span',{class:'chip'},['HSL: —']);
+    wrap.append(h('div',{style:'height:16px'}), slider, chips);
+    chips.append(chipHex, chipHsl);
+
+    qBody.appendChild(wrap);
+
+    const sel = { h: state.answers[q.id]?.h ?? 320, l: state.answers[q.id]?.l ?? 60 };
+    const hslToHex=(h,s,l)=>{s/=100;l/=100;const k=n=>(n+h/30)%12;const a=s*Math.min(l,1-l);const f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));const toHex=x=>Math.round(255*x).toString(16).padStart(2,'0').toUpperCase();return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;};
+    const midHex=()=>hslToHex(sel.h,100,50);
+
+    const apply=()=>{
+      const hex = hslToHex(sel.h,100,sel.l);
+      chipHex.textContent = 'HEX: '+hex;
+      chipHsl.textContent = `HSL: hsl(${Math.round(sel.h)}, 100%, ${Math.round(sel.l)}%)`;
+      state.answers[q.id] = {hex, h:sel.h, l:sel.l};
+      validate();
+      slider.style.background = `linear-gradient(90deg,#ffffff, ${midHex()}, #000000)`;
+    }
+
+    const setKnob=(deg)=>{
+      const rect=picker.getBoundingClientRect(); const r=rect.width/2-2; const cx=rect.width/2; const cy=rect.height/2; const rad=(deg-90)*Math.PI/180; const x=cx+r*Math.cos(rad); const y=cy+r*Math.sin(rad); knob.style.left=x+'px'; knob.style.top=y+'px'; };
+
+    const onDrag=(e)=>{ e.preventDefault(); const move=(pt)=>{ const rect=picker.getBoundingClientRect(); const cx=rect.left+rect.width/2; const cy=rect.top+rect.height/2; const x=(pt.clientX??pt.touches[0].clientX)-cx; const y=(pt.clientY??pt.touches[0].clientY)-cy; let deg=(Math.atan2(y,x)*180/Math.PI)+90; if(deg<0)deg+=360; sel.h=deg; setKnob(deg); apply(); }; const up=()=>{ window.removeEventListener('mousemove',move); window.removeEventListener('touchmove',move); window.removeEventListener('mouseup',up); window.removeEventListener('touchend',up); }; window.addEventListener('mousemove',move,{passive:false}); window.addEventListener('touchmove',move,{passive:false}); window.addEventListener('mouseup',up,{once:true}); window.addEventListener('touchend',up,{once:true}); };
+
+    knob.addEventListener('mousedown',onDrag); knob.addEventListener('touchstart',onDrag,{passive:false});
+    picker.addEventListener('mousedown',onDrag); picker.addEventListener('touchstart',onDrag,{passive:false});
+    slider.addEventListener('input',e=>{ sel.l=+e.target.value; apply();});
+
+    setKnob(sel.h); apply();
+  }
+
+  function renderGeo(q){
+    const row = h('div',{class:'grid'});
+    const input = h('input',{type:'text',placeholder:'详细地址（自动定位将尝试填充）', value: state.answers.addr?.full || ''});
+    const row2 = h('div',{class:'row'});
+    const lat = h('input',{type:'text',placeholder:'纬度', value: state.answers.addr?.lat||'', disabled:true});
+    const lon = h('input',{type:'text',placeholder:'经度', value: state.answers.addr?.lon||'', disabled:true});
+    const btn = h('button',{class:'btn'},['自动定位']);
+    const tip = h('div',{class:'muted', html:'说明：浏览器需要 HTTPS 与用户授权；若反查失败将仅填入经纬度。'});
+
+    btn.addEventListener('click',()=>{
+      if(!navigator.geolocation){ alert('当前浏览器不支持定位'); return; }
+      btn.disabled=true; btn.textContent='定位中…';
+      navigator.geolocation.getCurrentPosition(async(pos)=>{
+        const {latitude, longitude} = pos.coords; lat.value = latitude.toFixed(6); lon.value = longitude.toFixed(6);
+        try{ const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`; const res = await fetch(url, { headers:{ 'Accept':'application/json' }}); const data = await res.json(); input.value = data.display_name || input.value; }catch(err){ console.warn('Reverse geocode failed', err); }
+        btn.disabled=false; btn.textContent='重新定位';
+        state.answers.addr = { full: input.value, lat: lat.value, lon: lon.value };
+        validate();
+      }, (err)=>{ alert('定位失败：'+err.message); btn.disabled=false; btn.textContent='自动定位'; }, { enableHighAccuracy:true, timeout:12000, maximumAge:0 });
+    });
+
+    input.addEventListener('input',()=>{ state.answers.addr = {full:input.value, lat:lat.value, lon:lon.value}; validate();});
+
+    row2.append(lat, lon, btn); row.append(input, row2, tip); qBody.appendChild(row);
+  }
+
+  prevBtn.addEventListener('click',()=>{ if(state.step>0){ state.step--; render(); }});
+  nextBtn.addEventListener('click',()=>{
+    const q = questions[state.step];
+    if(q.type==='summary'){
+      const blob = new Blob([JSON.stringify(state.answers,null,2)],{type:'application/json'});
+      const a = document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='survey_answers.json'; a.click(); return;
+    }
+    if(q.required && nextBtn.disabled) return;
+    state.step = Math.min(state.step+1, questions.length-1);
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
